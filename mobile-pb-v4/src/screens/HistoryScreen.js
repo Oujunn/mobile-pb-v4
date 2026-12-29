@@ -148,6 +148,9 @@ export default function HistoryScreen() {
   }
 
   function ReportCard({ item }) {
+    const officerNote = String(item.officer_note || item.response_note || '').trim();
+    const hasOfficerNote = officerNote !== '' && officerNote !== '-';
+
     return (
       <View style={styles.card}>
         {/* Header row */}
@@ -183,7 +186,7 @@ export default function HistoryScreen() {
             <Ionicons name="hardware-chip-outline" size={13} color={colors.textMuted} />
             <View style={{ marginLeft: 6 }}>
               <Text style={styles.metaLabel}>Perangkat</Text>
-              <Text style={styles.metaValue}>{item.assigned_device || item.device_id || 'PB001'}</Text>
+              <Text style={styles.metaValue}>{item.assigned_device || item.device_id || '-'}</Text>
             </View>
           </View>
           <View style={styles.metaDivider} />
@@ -191,10 +194,21 @@ export default function HistoryScreen() {
             <Ionicons name="map-outline" size={13} color={colors.textMuted} />
             <View style={{ marginLeft: 6 }}>
               <Text style={styles.metaLabel}>Zona</Text>
-              <Text style={styles.metaValue}>Zona {item.assigned_zone || 'TESTER'}</Text>
+              <Text style={styles.metaValue}>{item.assigned_zone ? `Zona ${item.assigned_zone}` : '-'}</Text>
             </View>
           </View>
         </View>
+
+        {/* Officer Note (Synced from Web V3 / Mobile Petugas) */}
+        {hasOfficerNote ? (
+          <View style={styles.officerNoteBox}>
+            <View style={styles.officerNoteHead}>
+              <Ionicons name="chatbox-ellipses-outline" size={14} color={colors.brandBlue} />
+              <Text style={styles.officerNoteLabel}>Catatan Petugas</Text>
+            </View>
+            <Text style={styles.officerNoteValue}>{officerNote}</Text>
+          </View>
+        ) : null}
 
         {/* Action Button: Google Maps */}
         <TouchableOpacity
@@ -582,6 +596,35 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: text.semibold,
     marginTop: 1,
+  },
+
+  // Officer Note Box
+  officerNoteBox: {
+    backgroundColor: colors.infoBg,
+    borderWidth: 1,
+    borderColor: colors.infoBorder,
+    borderRadius: radius.sm,
+    marginHorizontal: 12,
+    marginBottom: 8,
+    padding: 10,
+  },
+  officerNoteHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 3,
+  },
+  officerNoteLabel: {
+    fontSize: 10,
+    fontWeight: text.bold,
+    color: colors.brandBlue,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  officerNoteValue: {
+    fontSize: 12,
+    color: colors.brandNavy,
+    lineHeight: 17,
   },
 
   // Map Button

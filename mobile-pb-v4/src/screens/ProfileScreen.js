@@ -26,6 +26,7 @@ import {
 } from '../services/regionService';
 import DatePickerField from '../components/DatePickerModal';
 import { formatIndonesianDate } from '../utils/dateHelper';
+import { resolveAppRole } from '../utils/profileCalculator';
 
 const GENDER_OPTIONS = ['Laki-laki', 'Perempuan'];
 const BLOOD_TYPE_OPTIONS = ['A', 'B', 'AB', 'O', 'Tidak Tahu'];
@@ -103,6 +104,7 @@ export default function ProfileScreen() {
       .join('')
       .toUpperCase() || 'U';
 
+  const isPetugas = resolveAppRole(user?.role) === 'petugas';
   const roleLabel = user?.roleLabel || 'User Publik';
   const roleIcon = (() => {
     const r = (user?.role || '').toLowerCase().trim();
@@ -111,13 +113,38 @@ export default function ProfileScreen() {
     return 'person';
   })();
 
-  const completeness = user?.completeness || {
-    percentage: 0,
-    filledCount: 0,
-    total: 15,
-    level: 'danger',
-    label: 'Perlu Dilengkapi (0%)',
-  };
+  // Mirror Web V3 petugas profile completeness (6 core fields) vs warga (15 checklist fields)
+  const completeness = (() => {
+    if (isPetugas) {
+      const officerFields = [
+        user?.name,
+        user?.email,
+        user?.phone || user?.phoneNumber,
+        user?.birth_date,
+        user?.gender,
+        user?.full_address,
+      ];
+      const filledCount = officerFields.filter(
+        (v) => v !== null && v !== undefined && String(v).trim() !== '' && String(v).trim() !== '-'
+      ).length;
+      const total = officerFields.length;
+      const percentage = Math.round((filledCount / total) * 100);
+      if (percentage >= 100) {
+        return { percentage, filledCount, total, level: 'success', label: 'Profil Lengkap (100%)' };
+      }
+      if (percentage >= 50) {
+        return { percentage, filledCount, total, level: 'warning', label: `Belum Lengkap (${percentage}%)` };
+      }
+      return { percentage, filledCount, total, level: 'danger', label: `Perlu Dilengkapi (${percentage}%)` };
+    }
+    return user?.completeness || {
+      percentage: 0,
+      filledCount: 0,
+      total: 15,
+      level: 'danger',
+      label: 'Perlu Dilengkapi (0%)',
+    };
+  })();
 
   const completenessColor =
     completeness.level === 'success' ? '#10B981' :
@@ -396,26 +423,34 @@ export default function ProfileScreen() {
     setEditError('');
 
     try {
-      const updates = {
-        name: formName.trim(),
-        phone: formPhone.trim(),
-        birth_date: formBirthDate.trim(),
-        gender: formGender.trim(),
-        province: formProvince.trim(),
-        city: formCity.trim(),
-        district: formDistrict.trim(),
-        subdistrict: formSubdistrict.trim(),
-        full_address: formFullAddress.trim(),
-        postal_code: formPostalCode.trim(),
-        emergency_name_1: formEmergName1.trim(),
-        emergency_relation_1: formEmergRel1.trim(),
-        emergency_phone_1: formEmergPhone1.trim(),
-        emergency_name_2: formEmergName2.trim(),
-        emergency_relation_2: formEmergRel2.trim(),
-        emergency_phone_2: formEmergPhone2.trim(),
-        blood_type: formBloodType.trim().toUpperCase(),
-        allergies_condition: formAllergies.trim(),
-      };
+      const updates = isPetugas
+        ? {
+            name: formName.trim(),
+            phone: formPhone.trim(),
+            birth_date: formBirthDate.trim(),
+            gender: formGender.trim(),
+            full_address: formFullAddress.trim(),
+          }
+        : {
+            name: formName.trim(),
+            phone: formPhone.trim(),
+            birth_date: formBirthDate.trim(),
+            gender: formGender.trim(),
+            province: formProvince.trim(),
+            city: formCity.trim(),
+            district: formDistrict.trim(),
+            subdistrict: formSubdistrict.trim(),
+            full_address: formFullAddress.trim(),
+            postal_code: formPostalCode.trim(),
+            emergency_name_1: formEmergName1.trim(),
+            emergency_relation_1: formEmergRel1.trim(),
+            emergency_phone_1: formEmergPhone1.trim(),
+            emergency_name_2: formEmergName2.trim(),
+            emergency_relation_2: formEmergRel2.trim(),
+            emergency_phone_2: formEmergPhone2.trim(),
+            blood_type: formBloodType.trim().toUpperCase(),
+            allergies_condition: formAllergies.trim(),
+          };
 
       await updateUser(updates);
       setShowEditModal(false);
@@ -607,10 +642,14 @@ export default function ProfileScreen() {
         </View>
 
         <Text style={styles.progressFootnote}>
-          {completeness.filledCount} dari 15 data checklist profil terverifikasi.
+          {completeness.filledCount} dari {completeness.total} data profil terverifikasi.
           {completeness.percentage < 100
-            ? ' Lengkapi data Anda untuk respon darurat yang lebih akurat.'
-            : ' Seluruh data darurat Anda telah lengkap.'}
+            ? isPetugas
+              ? ' Lengkapi data diri petugas Anda.'
+              : ' Lengkapi data Anda untuk respon darurat yang lebih akurat.'
+            : isPetugas
+              ? ' Seluruh data profil petugas telah lengkap.'
+              : ' Seluruh data darurat Anda telah lengkap.'}
         </Text>
       </View>
 
@@ -618,7 +657,7 @@ export default function ProfileScreen() {
       <SectionCard
         icon="id-card-outline"
         title="Informasi Pribadi"
-        subtitle="Identitas diri dan kontak dasar pengguna"
+        subtitle={isPetugas ? 'Identitas dan kontak aktif petugas' : 'Identitas diri dan kontak dasar pengguna'}
         iconColor={colors.brandNavy}
       >
         <View style={styles.fieldGrid}>
@@ -631,9 +670,19 @@ export default function ProfileScreen() {
             icon="calendar-outline"
           />
           <InfoField label="Jenis Kelamin" value={user?.gender} icon="male-female-outline" />
+          {isPetugas ? (
+            <InfoField
+              label="Alamat"
+              value={user?.full_address}
+              icon="navigate-outline"
+              isSpanFull
+            />
+          ) : null}
         </View>
       </SectionCard>
 
+      {!isPetugas ? (
+      <>
       {/* ── 4. SEKSI 2: INFORMASI ALAMAT ── */}
       <SectionCard
         icon="map-outline"
@@ -782,6 +831,8 @@ export default function ProfileScreen() {
           * Zona dan perangkat ditetapkan oleh Administrator sistem posko saat modul IoT dipasangkan ke warga.
         </Text>
       </SectionCard>
+      </>
+      ) : null}
 
       {/* ── 8. SEKSI 6: KEAMANAN & PENGATURAN AKUN ── */}
       <View style={styles.actionsCard}>
@@ -885,6 +936,22 @@ export default function ProfileScreen() {
                 ))}
               </View>
 
+              {isPetugas ? (
+                <>
+                  <Text style={styles.formGroupHeading}>2. Alamat Petugas</Text>
+                  <Text style={styles.inputLabel}>Alamat Lengkap</Text>
+                  <TextInput
+                    style={[styles.input, styles.textArea]}
+                    value={formFullAddress}
+                    onChangeText={setFormFullAddress}
+                    placeholder="Alamat domisili / posko petugas"
+                    placeholderTextColor={colors.textMuted}
+                    multiline
+                    numberOfLines={3}
+                  />
+                </>
+              ) : (
+              <>
               {/* Grup 2: Alamat Domisili */}
               <Text style={styles.formGroupHeading}>2. Alamat Domisili</Text>
 
@@ -1110,6 +1177,8 @@ export default function ProfileScreen() {
                 multiline
                 numberOfLines={3}
               />
+              </>
+              )}
             </ScrollView>
 
             <View style={styles.modalBtnRow}>

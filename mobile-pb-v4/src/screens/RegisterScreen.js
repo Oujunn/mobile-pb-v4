@@ -125,6 +125,10 @@ export default function RegisterScreen({ navigation }) {
       setErrorMsg('Nomor WhatsApp / telepon wajib diisi untuk kontak darurat.');
       return;
     }
+    if (!/^[0-9]{10,13}$/.test(phone.trim())) {
+      setErrorMsg('Nomor HP harus berupa angka dan memiliki panjang 10 hingga 13 digit.');
+      return;
+    }
     if (password.length < 6) {
       setErrorMsg('Password minimal 6 karakter.');
       return;
@@ -250,7 +254,6 @@ export default function RegisterScreen({ navigation }) {
           <FormField
             id="pass"
             label="Password"
-            hint="Min. 6 karakter"
             hint="Min. 6 karakter, 1 huruf besar & 1 angka"
             icon="lock-closed-outline"
             value={password}

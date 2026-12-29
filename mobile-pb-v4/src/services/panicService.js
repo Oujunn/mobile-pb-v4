@@ -652,6 +652,98 @@ export async function sendPanic(userId, currentUser, location, emergencyType = '
 
 /*
 |--------------------------------------------------------------------------
+| Manual Turn Off Siren (Only for the owning user's active panic report)
+|--------------------------------------------------------------------------
+| Mirrors Web V3 panicChannels reset fields:
+| active: false, assigned_panic_id: '', panic_latitude: null,
+| panic_longitude: null, last_update: Date.now()
+*/
+export async function turnOffSirenForUser({ userId, panicId, zone, deviceKey }) {
+  if (!userId) {
+    throw new Error('Anda harus login untuk mematikan sirine.');
+  }
+  if (!panicId) {
+    throw new Error('ID laporan aktif tidak ditemukan.');
+  }
+
+  // 1. Verify ownership of the panic report
+  const panicRef = ref(db2, `public_panics/${panicId}`);
+  const panicSnapshot = await get(panicRef);
+  if (!panicSnapshot.exists()) {
+    throw new Error('Laporan aktif tidak ditemukan di database.');
+  }
+
+  const panicData = panicSnapshot.val() || {};
+  if (String(panicData.user_id || '') !== String(userId)) {
+    throw new Error('Anda tidak memiliki akses untuk mematikan sirine laporan ini.');
+  }
+
+  const targetZone = zone || panicData.assigned_zone;
+  const targetDeviceKey = deviceKey || panicData.assigned_device || panicData.device_id;
+  if (!targetZone || !targetDeviceKey) {
+    throw new Error('Informasi perangkat IoT tidak lengkap.');
+  }
+
+  // 2. Locate the device node safely inside panicChannels/{zone}
+  let resolvedKey = targetDeviceKey;
+  let deviceRef = ref(db2, `panicChannels/${targetZone}/${resolvedKey}`);
+  let deviceSnapshot = await get(deviceRef);
+
+  if (!deviceSnapshot.exists()) {
+    const zoneRef = ref(db2, `panicChannels/${targetZone}`);
+    const zoneSnap = await get(zoneRef);
+    const zoneData = zoneSnap.exists() ? zoneSnap.val() || {} : {};
+    let foundKey = null;
+    for (const [k, val] of Object.entries(zoneData)) {
+      if (val && typeof val === 'object' && (k === targetDeviceKey || val.device === targetDeviceKey)) {
+        foundKey = k;
+        break;
+      }
+    }
+    if (!foundKey) {
+      throw new Error('Perangkat sirine tidak ditemukan di saluran posko.');
+    }
+    resolvedKey = foundKey;
+    deviceRef = ref(db2, `panicChannels/${targetZone}/${resolvedKey}`);
+    deviceSnapshot = await get(deviceRef);
+  }
+
+  const deviceData = deviceSnapshot.val() || {};
+
+  // 3. Do not touch siren if it already stopped or belongs to another panic report
+  if (
+    deviceData.assigned_panic_id &&
+    String(deviceData.assigned_panic_id) !== String(panicId)
+  ) {
+    throw new Error('Perangkat sirine sedang digunakan oleh laporan darurat lain.');
+  }
+
+  const now = Date.now();
+  if (deviceData.active === true) {
+    await update(deviceRef, {
+      active: false,
+      assigned_panic_id: '',
+      panic_latitude: null,
+      panic_longitude: null,
+      last_update: now,
+    });
+  }
+
+  await update(panicRef, {
+    device_auto_off: true,
+    device_off_at: now,
+  });
+
+  return {
+    success: true,
+    alreadyOff: deviceData.active !== true,
+    zone: targetZone,
+    deviceKey: resolvedKey,
+  };
+}
+
+/*
+|--------------------------------------------------------------------------
 | Listen to user's panic reports (real-time)
 |--------------------------------------------------------------------------
 */

@@ -16,8 +16,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import {
   sendPanic,
-  checkUserHasDevice,
+  getUserFromDB2,
   getDeviceFromDB2,
+  turnOffSirenForUser,
   PANIC_CATEGORIES,
   CATEGORY_CONFIG,
 } from '../services/panicService';
@@ -100,7 +101,10 @@ export default function PanicScreen({ navigation }) {
   // Panic countdown & loading state
   const [isPanicking, setIsPanicking] = useState(false);
   const [panicLoading, setPanicLoading] = useState(false);
+  const [cancelLoading, setCancelLoading] = useState(false);
   const [countdown, setCountdown] = useState(15);
+  const [activePanicContext, setActivePanicContext] = useState(null);
+  const cancelLockRef = useRef(false);
 
   // Target device info acquired upon pre-check
   const [targetDevice, setTargetDevice] = useState(null);
@@ -186,6 +190,7 @@ export default function PanicScreen({ navigation }) {
       t = setTimeout(() => setCountdown((c) => c - 1), 1000);
     } else if (countdown === 0 && isPanicking) {
       setIsPanicking(false);
+      setActivePanicContext(null);
       setCountdown(15);
     }
     return () => clearTimeout(t);
@@ -267,27 +272,37 @@ export default function PanicScreen({ navigation }) {
       return;
     }
 
-    // 3. Check user IoT device assignment in users/{userId}
+    // 3. Always resolve actual IoT device ID from DB2 (never fall back to user.id)
     setPanicLoading(true);
-    let assignedDeviceKey = user?.assigned_device;
-    if (!assignedDeviceKey || assignedDeviceKey === '-' || assignedDeviceKey === 'NONE' || assignedDeviceKey === 'null') {
-      try {
-        const hasDev = await checkUserHasDevice(user.id);
-        if (!hasDev) {
-          setPanicLoading(false);
-          setShowNoDeviceModal(true);
-          return;
+    let assignedDeviceKey = '';
+    const invalidDeviceValues = ['', '-', 'null', 'NONE', 'undefined'];
+    try {
+      const userDataResult = await getUserFromDB2(user.id);
+      const rawDeviceId = String(userDataResult?.deviceId || '').trim();
+      if (!invalidDeviceValues.includes(rawDeviceId)) {
+        assignedDeviceKey = rawDeviceId;
+      } else {
+        const cachedDeviceId = String(user?.assigned_device || '').trim();
+        if (!invalidDeviceValues.includes(cachedDeviceId)) {
+          assignedDeviceKey = cachedDeviceId;
         }
-      } catch {
-        setPanicLoading(false);
-        setShowNoDeviceModal(true);
-        return;
       }
+    } catch {
+      const cachedDeviceId = String(user?.assigned_device || '').trim();
+      if (!invalidDeviceValues.includes(cachedDeviceId)) {
+        assignedDeviceKey = cachedDeviceId;
+      }
+    }
+
+    if (!assignedDeviceKey) {
+      setPanicLoading(false);
+      setShowNoDeviceModal(true);
+      return;
     }
 
     // 4. Validate IoT device status in panicChannels
     try {
-      const devInfo = await getDeviceFromDB2(assignedDeviceKey || user.id);
+      const devInfo = await getDeviceFromDB2(assignedDeviceKey);
       if (!devInfo || !devInfo.device) {
         setPanicLoading(false);
         setShowNoDeviceModal(true);
@@ -356,6 +371,12 @@ export default function PanicScreen({ navigation }) {
 
       setIsPanicking(true);
       setCountdown(15);
+      setActivePanicContext({
+        panicId: result.panicId,
+        zone: result.zone || targetDevice?.zone || '',
+        deviceKey: targetDevice?.deviceKey || result.deviceId || '',
+        deviceId: result.deviceId || '',
+      });
 
       setOutcomeModal({
         visible: true,
@@ -366,9 +387,9 @@ export default function PanicScreen({ navigation }) {
         reportSaved: true,
         sirenActivated: true,
         deviceCard: {
-          device: result?.device?.device || targetDevice?.device?.device || 'PB001',
-          lokasi: result?.device?.lokasi || targetDevice?.device?.lokasi || 'Posko',
-          zona: result?.zone || targetDevice?.zone || 'TESTER',
+          device: result?.device?.device || targetDevice?.device?.device || '-',
+          lokasi: result?.device?.lokasi || targetDevice?.device?.lokasi || '-',
+          zona: result?.zone || targetDevice?.zone || '-',
           duration: '15 detik',
           category: selectedCategory.toUpperCase(),
           address: result?.panicData?.address || locationAddress || `${location.latitude}, ${location.longitude}`,
@@ -391,13 +412,60 @@ export default function PanicScreen({ navigation }) {
   }
 
   function handleCancelAlarm() {
+    if (cancelLoading) return;
     setShowCancelModal(true);
   }
 
-  function confirmCancelAlarm() {
+  async function confirmCancelAlarm() {
+    if (cancelLockRef.current) return;
+    cancelLockRef.current = true;
     setShowCancelModal(false);
-    setIsPanicking(false);
-    setCountdown(15);
+
+    if (!activePanicContext?.panicId || !user?.id) {
+      setIsPanicking(false);
+      setActivePanicContext(null);
+      setCountdown(15);
+      cancelLockRef.current = false;
+      return;
+    }
+
+    setCancelLoading(true);
+    try {
+      await turnOffSirenForUser({
+        userId: user.id,
+        panicId: activePanicContext.panicId,
+        zone: activePanicContext.zone,
+        deviceKey: activePanicContext.deviceKey,
+      });
+
+      setIsPanicking(false);
+      setActivePanicContext(null);
+      setCountdown(15);
+      setOutcomeModal({
+        visible: true,
+        title: 'Sirine Dimatikan',
+        message: 'Sinyal sirine pada perangkat posko telah dinonaktifkan. Status laporan tetap menunggu tindak lanjut petugas.',
+        isSuccess: true,
+        reportId: activePanicContext.panicId,
+        reportSaved: true,
+        sirenActivated: false,
+        deviceCard: null,
+      });
+    } catch (err) {
+      setOutcomeModal({
+        visible: true,
+        title: 'Gagal Mematikan Sirine',
+        message: err?.message || 'Tidak dapat menghubungi server untuk mematikan sirine. Sirine akan mati otomatis sesuai durasi timer.',
+        isSuccess: false,
+        reportId: activePanicContext.panicId,
+        reportSaved: true,
+        sirenActivated: true,
+        deviceCard: null,
+      });
+    } finally {
+      setCancelLoading(false);
+      cancelLockRef.current = false;
+    }
   }
 
   function callEmergencyNumber(num) {
@@ -694,12 +762,19 @@ export default function PanicScreen({ navigation }) {
               </View>
 
               <TouchableOpacity
-                style={styles.cancelAlarmBtn}
+                style={[styles.cancelAlarmBtn, cancelLoading && { opacity: 0.7 }]}
                 onPress={handleCancelAlarm}
+                disabled={cancelLoading}
                 activeOpacity={0.82}
               >
-                <Ionicons name="stop-circle-outline" size={18} color="#DC2626" />
-                <Text style={styles.cancelAlarmLabel}>Matikan Sirine Fisik</Text>
+                {cancelLoading ? (
+                  <ActivityIndicator size="small" color={colors.danger} />
+                ) : (
+                  <Ionicons name="stop-circle-outline" size={18} color="#DC2626" />
+                )}
+                <Text style={styles.cancelAlarmLabel}>
+                  {cancelLoading ? 'Mematikan...' : 'Matikan Sirine Fisik'}
+                </Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -810,14 +885,14 @@ export default function PanicScreen({ navigation }) {
               <View style={styles.modalInfoRow}>
                 <Text style={styles.modalInfoLabel}>Perangkat IoT:</Text>
                 <Text style={styles.modalInfoValue}>
-                  {targetDevice?.device?.device || user?.assigned_device || 'PB001'} ({targetDevice?.device?.lokasi || 'Posko'})
+                  {targetDevice?.device?.device || user?.assigned_device || '-'} ({targetDevice?.device?.lokasi || '-'})
                 </Text>
               </View>
 
               <View style={styles.modalInfoRow}>
                 <Text style={styles.modalInfoLabel}>Wilayah:</Text>
                 <Text style={styles.modalInfoValue}>
-                  Zona {targetDevice?.zone || user?.assigned_zone || 'TESTER'}
+                  Zona {targetDevice?.zone || user?.assigned_zone || '-'}
                 </Text>
               </View>
 

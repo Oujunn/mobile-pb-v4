@@ -31,19 +31,21 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!user?.id) return;
 
+    let isActive = true;
     const unsubscribe = subscribeUserProfile(user.id, (freshUser) => {
-      if (freshUser) {
-        setUser((prev) => {
-          if (!prev || JSON.stringify(prev) !== JSON.stringify(freshUser)) {
-            updateStoredUser(freshUser);
-            return freshUser;
-          }
-          return prev;
-        });
-      }
+      if (!isActive || !freshUser) return;
+      setUser((prev) => {
+        if (!prev) return prev;
+        if (JSON.stringify(prev) !== JSON.stringify(freshUser)) {
+          updateStoredUser(freshUser);
+          return freshUser;
+        }
+        return prev;
+      });
     });
 
     return () => {
+      isActive = false;
       if (typeof unsubscribe === 'function') {
         unsubscribe();
       }

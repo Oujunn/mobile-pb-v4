@@ -84,14 +84,29 @@ export function calculateProfileCompleteness(userData = {}) {
 }
 
 /**
+ * Resolves database role into mobile navigation mode.
+ * - 'petugas' -> PetugasTabs (Laporan, Riwayat, Profil)
+ * - '' / 'user' -> UserTabs (Panic, Riwayat, Profil)
+ * - other roles (admin, administrator, satpam, security, etc.) -> web_only notice screen
+ */
+export function resolveAppRole(role = '') {
+  const r = String(role || '').toLowerCase().trim();
+  if (r === 'petugas') return 'petugas';
+  if (r === '' || r === 'user') return 'user';
+  return 'web_only';
+}
+
+/**
  * Maps raw database role to official web display role
  * Identical to web views (User Publik, Petugas Lapangan, Administrator)
  */
 export function getRoleLabel(role = '') {
   const r = String(role || '').toLowerCase().trim();
   if (r === 'admin' || r === 'administrator') return 'Administrator';
-  if (r === 'petugas' || r === 'satpam' || r === 'security') return 'Petugas Lapangan';
-  return 'User Publik';
+  if (r === 'petugas') return 'Petugas Lapangan';
+  if (r === 'satpam' || r === 'security') return 'Petugas Perumahan (Web V3)';
+  if (r === '' || r === 'user') return 'User Publik';
+  return String(role).trim();
 }
 
 /**
@@ -140,7 +155,7 @@ export function formatProfileData(userId, rawData = {}) {
     city: String(data.city || '').trim(),
     district: String(data.district || '').trim(),
     subdistrict: String(data.subdistrict || '').trim(),
-    full_address: String(data.full_address || '').trim(),
+    full_address: String(data.full_address || data.address || data.alamat || '').trim(),
     postal_code: String(data.postal_code || '').trim(),
     emergency_name_1: String(data.emergency_name_1 || '').trim(),
     emergency_relation_1: String(data.emergency_relation_1 || '').trim(),

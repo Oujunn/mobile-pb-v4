@@ -14,6 +14,10 @@ import RegisterScreen from './src/screens/RegisterScreen';
 import PanicScreen from './src/screens/PanicScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import PetugasReportsScreen from './src/screens/PetugasReportsScreen';
+import PetugasHistoryScreen from './src/screens/PetugasHistoryScreen';
+import WebOnlyRoleScreen from './src/screens/WebOnlyRoleScreen';
+import { resolveAppRole } from './src/utils/profileCalculator';
 import { colors, text, radius, shadows } from './src/theme';
 import LogoutModalOverlay from './src/components/LogoutModalOverlay';
 
@@ -22,11 +26,11 @@ const Tab = createBottomTabNavigator();
 
 /*
 |--------------------------------------------------------------------------
-| Panic-First 3-Tab Bottom Navigation
+| User Publik 3-Tab Bottom Navigation
 | 1. Panic (Initial Screen) · 2. Riwayat · 3. Profil
 |--------------------------------------------------------------------------
 */
-const TAB_SCREENS = [
+const USER_TAB_SCREENS = [
   {
     name: 'PanicTab',
     component: PanicScreen,
@@ -35,7 +39,7 @@ const TAB_SCREENS = [
     iconActive: 'alert-circle',
     iconInactive: 'alert-circle-outline',
     activeColor: colors.primary,
-    activeBg: '#FEF2F2',
+    activeBg: colors.dangerBg,
   },
   {
     name: 'HistoryTab',
@@ -45,7 +49,7 @@ const TAB_SCREENS = [
     iconActive: 'time',
     iconInactive: 'time-outline',
     activeColor: colors.brandNavy,
-    activeBg: '#EFF6FF',
+    activeBg: colors.brandNavyBg,
   },
   {
     name: 'ProfileTab',
@@ -55,84 +59,128 @@ const TAB_SCREENS = [
     iconActive: 'person',
     iconInactive: 'person-outline',
     activeColor: colors.brandNavy,
-    activeBg: '#EFF6FF',
+    activeBg: colors.brandNavyBg,
   },
 ];
 
-function MainTabs() {
-  return (
-    <Tab.Navigator
-      initialRouteName="PanicTab"
-      screenOptions={({ route }) => {
-        const screen = TAB_SCREENS.find((s) => s.name === route.name) || TAB_SCREENS[0];
-        const isPanic = route.name === 'PanicTab';
-        const activeColor = isPanic ? colors.primary : colors.brandNavy;
-        const activeBg = isPanic ? '#FEF2F2' : '#EFF6FF';
+/*
+|--------------------------------------------------------------------------
+| Petugas Lapangan 3-Tab Bottom Navigation
+| 1. Laporan (Initial Screen) · 2. Riwayat · 3. Profil
+|--------------------------------------------------------------------------
+*/
+const PETUGAS_TAB_SCREENS = [
+  {
+    name: 'PetugasReportsTab',
+    component: PetugasReportsScreen,
+    title: 'Laporan Darurat',
+    label: 'Laporan',
+    iconActive: 'alert-circle',
+    iconInactive: 'alert-circle-outline',
+    activeColor: colors.primary,
+    activeBg: colors.dangerBg,
+  },
+  {
+    name: 'PetugasHistoryTab',
+    component: PetugasHistoryScreen,
+    title: 'Riwayat Penanganan',
+    label: 'Riwayat',
+    iconActive: 'time',
+    iconInactive: 'time-outline',
+    activeColor: colors.brandNavy,
+    activeBg: colors.brandNavyBg,
+  },
+  {
+    name: 'PetugasProfileTab',
+    component: ProfileScreen,
+    title: 'Profil Petugas',
+    label: 'Profil',
+    iconActive: 'person',
+    iconInactive: 'person-outline',
+    activeColor: colors.brandNavy,
+    activeBg: colors.brandNavyBg,
+  },
+];
 
-        return {
-          headerStyle: {
-            backgroundColor: colors.bgSurface,
-            borderBottomColor: colors.border,
-            borderBottomWidth: 1,
-          },
-          headerTitleStyle: {
-            color: colors.textPrimary,
-            fontSize: text.base,
-            fontWeight: text.semibold,
-          },
-          headerShadowVisible: false,
-          headerTintColor: colors.textPrimary,
-          tabBarStyle: {
-            backgroundColor: colors.bgSurface,
-            borderTopColor: colors.border,
-            borderTopWidth: 1,
-            height: Platform.OS === 'ios' ? 84 : 66,
-            paddingBottom: Platform.OS === 'ios' ? 24 : 8,
-            paddingTop: 6,
-            ...shadows.sm,
-          },
-          tabBarItemStyle: {
-            alignItems: 'center',
-            justifyContent: 'center',
-            paddingVertical: 2,
-          },
-          tabBarActiveTintColor: activeColor,
-          tabBarInactiveTintColor: colors.textMuted,
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: text.semibold,
-            letterSpacing: 0.2,
-            marginTop: 2,
-          },
-          tabBarHideOnKeyboard: true,
-          tabBarIcon: ({ focused }) => (
-            <View
-              style={[
-                focused ? styles.tabIconActiveWrap : styles.tabIconWrap,
-                focused && isPanic && { backgroundColor: '#FEF2F2' },
-              ]}
-            >
-              <Ionicons
-                name={focused ? screen.iconActive : screen.iconInactive}
-                size={20}
-                color={focused ? activeColor : colors.textSecondary}
-              />
-            </View>
-          ),
-        };
-      }}
-    >
-      {TAB_SCREENS.map((s) => (
-        <Tab.Screen
-          key={s.name}
-          name={s.name}
-          component={s.component}
-          options={{ title: s.title, tabBarLabel: s.label }}
-        />
-      ))}
-    </Tab.Navigator>
-  );
+function createRoleTabs(screens, initialRouteName) {
+  return function RoleTabs() {
+    return (
+      <Tab.Navigator
+        initialRouteName={initialRouteName}
+        screenOptions={({ route }) => {
+          const screen = screens.find((s) => s.name === route.name) || screens[0];
+          const activeColor = screen.activeColor;
+          const activeBg = screen.activeBg;
+
+          return {
+            headerStyle: {
+              backgroundColor: colors.bgSurface,
+              borderBottomColor: colors.border,
+              borderBottomWidth: 1,
+            },
+            headerTitleStyle: {
+              color: colors.textPrimary,
+              fontSize: text.base,
+              fontWeight: text.semibold,
+            },
+            headerShadowVisible: false,
+            headerTintColor: colors.textPrimary,
+            tabBarStyle: {
+              backgroundColor: colors.bgSurface,
+              borderTopColor: colors.border,
+              borderTopWidth: 1,
+              height: Platform.OS === 'ios' ? 84 : 74,
+              paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+              paddingTop: 8,
+              ...shadows.sm,
+            },
+            tabBarItemStyle: {
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 2,
+            },
+            tabBarActiveTintColor: activeColor,
+            tabBarInactiveTintColor: colors.textMuted,
+            tabBarLabelStyle: {
+              fontSize: 11,
+              fontWeight: text.semibold,
+              letterSpacing: 0.2,
+              marginTop: 2,
+            },
+            tabBarHideOnKeyboard: true,
+            tabBarAccessibilityLabel: screen.title,
+            tabBarIcon: ({ focused }) => (
+              <View
+                style={[
+                  focused ? styles.tabIconActiveWrap : styles.tabIconWrap,
+                  focused && { backgroundColor: activeBg },
+                ]}
+              >
+                <Ionicons
+                  name={focused ? screen.iconActive : screen.iconInactive}
+                  size={20}
+                  color={focused ? activeColor : colors.textSecondary}
+                />
+              </View>
+            ),
+          };
+        }}
+      >
+        {screens.map((s) => (
+          <Tab.Screen
+            key={s.name}
+            name={s.name}
+            component={s.component}
+            options={{ title: s.title, tabBarLabel: s.label }}
+          />
+        ))}
+      </Tab.Navigator>
+    );
+  };
 }
+
+const UserTabs = createRoleTabs(USER_TAB_SCREENS, 'PanicTab');
+const PetugasTabs = createRoleTabs(PETUGAS_TAB_SCREENS, 'PetugasReportsTab');
 
 function SplashScreen() {
   return (
@@ -191,6 +239,8 @@ function RootNavigator() {
 
   if (loading) return <SplashScreen />;
 
+  const appRole = user ? resolveAppRole(user.role) : null;
+
   return (
     <View style={styles.appRoot}>
       <NavigationContainer>
@@ -201,14 +251,18 @@ function RootNavigator() {
             animation: 'fade_from_bottom',
           }}
         >
-          {user ? (
-            <Stack.Screen name="Main" component={MainTabs} />
-          ) : (
+          {!user ? (
             <>
               <Stack.Screen name="Welcome" component={WelcomeScreen} />
               <Stack.Screen name="Login" component={LoginScreen} />
               <Stack.Screen name="Register" component={RegisterScreen} />
             </>
+          ) : appRole === 'petugas' ? (
+            <Stack.Screen name="PetugasMain" component={PetugasTabs} />
+          ) : appRole === 'user' ? (
+            <Stack.Screen name="Main" component={UserTabs} />
+          ) : (
+            <Stack.Screen name="WebOnlyRole" component={WebOnlyRoleScreen} />
           )}
         </Stack.Navigator>
       </NavigationContainer>
