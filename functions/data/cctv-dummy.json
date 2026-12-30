@@ -1,0 +1,110 @@
+{
+    "reference": {
+        "pb_id": "PB001",
+        "name": "Panic Button Kantor",
+        "latitude": -7.82482330026254,
+        "longitude": 110.36790018286935
+    },
+    "cctv": [
+        {
+            "cctv_id": "CCTV001",
+            "name": "CCTV Simulasi Area Utara",
+            "latitude": -7.823923979,
+            "longitude": 110.368626402,
+            "location": "Area Utara",
+            "status": "online",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV002",
+            "name": "CCTV Simulasi Area Timur",
+            "latitude": -7.826172282,
+            "longitude": 110.369715730,
+            "location": "Area Timur",
+            "status": "online",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV003",
+            "name": "CCTV Simulasi Area Barat",
+            "latitude": -7.822125337,
+            "longitude": 110.365630749,
+            "location": "Area Barat",
+            "status": "online",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV004",
+            "name": "CCTV Simulasi Area Selatan",
+            "latitude": -7.828420584,
+            "longitude": 110.366992410,
+            "location": "Area Selatan",
+            "status": "offline",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV005",
+            "name": "CCTV Simulasi Area Tenggara",
+            "latitude": -7.818977713,
+            "longitude": 110.370623503,
+            "location": "Area Tenggara",
+            "status": "online",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV006",
+            "name": "CCTV Simulasi Area Barat Daya",
+            "latitude": -7.831118548,
+            "longitude": 110.372439050,
+            "location": "Area Barat Daya",
+            "status": "online",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV007",
+            "name": "CCTV Simulasi Area Utara Jauh",
+            "latitude": -7.816729411,
+            "longitude": 110.362453542,
+            "location": "Area Utara Jauh",
+            "status": "online",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV008",
+            "name": "CCTV Simulasi Area Selatan Jauh",
+            "latitude": -7.834715832,
+            "longitude": 110.365176863,
+            "location": "Area Selatan Jauh",
+            "status": "offline",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV009",
+            "name": "CCTV Simulasi Area Timur Jauh",
+            "latitude": -7.811333485,
+            "longitude": 110.368807957,
+            "location": "Area Timur Jauh",
+            "status": "online",
+            "source": "dummy",
+            "is_dummy": true
+        },
+        {
+            "cctv_id": "CCTV010",
+            "name": "CCTV Simulasi Area Barat Jauh",
+            "latitude": -7.841011078,
+            "longitude": 110.375162370,
+            "location": "Area Barat Jauh",
+            "status": "online",
+            "source": "dummy",
+            "is_dummy": true
+        }
+    ]
+}

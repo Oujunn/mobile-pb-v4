@@ -1,0 +1,23 @@
+{
+  "name": "panic-button-cctv-functions",
+  "version": "1.0.0",
+  "description": "Firebase Cloud Functions & Haversine matcher for Panic Button IoT - Public CCTV integration",
+  "main": "src/index.js",
+  "private": true,
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "test": "node --test test/haversine.test.js test/incidentProcessor.test.js",
+    "test:emulator": "firebase emulators:exec --only database,functions --project demo-panicbttn2 \"node --test test/emulator.integration.test.js\"",
+    "emulator:start": "firebase emulators:start --only database,functions --project demo-panicbttn2",
+    "emulator:seed": "node scripts/seed-emulator.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0",
+    "firebase-functions": "^6.3.2"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.0.0"
+  }
+}
