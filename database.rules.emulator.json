@@ -1,0 +1,9 @@
+{
+  "rules": {
+    ".read": true,
+    ".write": true,
+    "incident_cctv_matches": {
+      ".indexOn": ["timestamp", "device_id", "event_source", "cctv_status"]
+    }
+  }
+}

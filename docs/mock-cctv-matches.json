@@ -1,0 +1,130 @@
+{
+  "_meta": {
+    "description": "Mock data JSON untuk pengembangan mandiri Frontend & GIS tanpa koneksi Firebase produksi. Struktur sesuai output aktual backend pada Firebase Local Emulator Suite (demo-panicbttn2).",
+    "contains_personal_data": false,
+    "contains_credentials": false,
+    "source_dataset": "functions/data/cctv-dummy.json"
+  },
+  "incident_cctv_matches": {
+    "hw_TESTER_PB_prototyp_1798601000000": {
+      "incident_id": "hw_TESTER_PB_prototyp_1798601000000",
+      "event_source": "hardware",
+      "device_id": "PB_prototyp",
+      "latitude": -7.82501502228707,
+      "longitude": 110.36797887323898,
+      "timestamp": 1798601000000,
+      "matched_at": 1798601000216,
+      "search_radius": 500,
+      "cctv_status": "matched",
+      "matched_count": 3,
+      "matched_cctv": [
+        {
+          "cctv_id": "CCTV001",
+          "name": "CCTV Simulasi Area Utara",
+          "latitude": -7.823923979,
+          "longitude": 110.368626402,
+          "distance_m": 140.74,
+          "is_dummy": true,
+          "location": "Area Utara"
+        },
+        {
+          "cctv_id": "CCTV002",
+          "name": "CCTV Simulasi Area Timur",
+          "latitude": -7.826172282,
+          "longitude": 110.36971573,
+          "distance_m": 230.58,
+          "is_dummy": true,
+          "location": "Area Timur"
+        },
+        {
+          "cctv_id": "CCTV003",
+          "name": "CCTV Simulasi Area Barat",
+          "latitude": -7.822125337,
+          "longitude": 110.365630749,
+          "distance_m": 412.5,
+          "is_dummy": true,
+          "location": "Area Barat"
+        }
+      ]
+    },
+    "-OKxEmuMobile001": {
+      "incident_id": "-OKxEmuMobile001",
+      "event_source": "mobile",
+      "device_id": "PB_prototyp",
+      "report_id": "-OKxEmuMobile001",
+      "latitude": -7.82482330026254,
+      "longitude": 110.36790018286935,
+      "timestamp": 1798601100000,
+      "matched_at": 1798601100059,
+      "search_radius": 500,
+      "cctv_status": "matched",
+      "matched_count": 3,
+      "matched_cctv": [
+        {
+          "cctv_id": "CCTV001",
+          "name": "CCTV Simulasi Area Utara",
+          "latitude": -7.823923979,
+          "longitude": 110.368626402,
+          "distance_m": 128.06,
+          "is_dummy": true,
+          "location": "Area Utara"
+        },
+        {
+          "cctv_id": "CCTV002",
+          "name": "CCTV Simulasi Area Timur",
+          "latitude": -7.826172282,
+          "longitude": 110.36971573,
+          "distance_m": 250,
+          "is_dummy": true,
+          "location": "Area Timur"
+        },
+        {
+          "cctv_id": "CCTV003",
+          "name": "CCTV Simulasi Area Barat",
+          "latitude": -7.822125337,
+          "longitude": 110.365630749,
+          "distance_m": 390.51,
+          "is_dummy": true,
+          "location": "Area Barat"
+        }
+      ]
+    },
+    "-OKxEmuWebNoMatch001": {
+      "incident_id": "-OKxEmuWebNoMatch001",
+      "event_source": "web",
+      "device_id": "PB001",
+      "report_id": "-OKxEmuWebNoMatch001",
+      "latitude": -7.79558,
+      "longitude": 110.36949,
+      "timestamp": 1798601200000,
+      "matched_at": 1798601200007,
+      "search_radius": 500,
+      "cctv_status": "no_match",
+      "matched_count": 0
+    },
+    "hw_TESTER_PB001_1798601300000": {
+      "incident_id": "hw_TESTER_PB001_1798601300000",
+      "event_source": "hardware",
+      "device_id": "PB001",
+      "timestamp": 1798601300000,
+      "matched_at": 1798601300006,
+      "search_radius": 500,
+      "cctv_status": "invalid_location",
+      "matched_count": 0,
+      "error_message": "Koordinat latitude/longitude kejadian tidak tersedia atau tidak valid."
+    },
+    "hw_TESTER_PB_prototyp_1798601400000": {
+      "incident_id": "hw_TESTER_PB_prototyp_1798601400000",
+      "event_source": "hardware",
+      "device_id": "PB_prototyp",
+      "latitude": -7.82501502228707,
+      "longitude": 110.36797887323898,
+      "timestamp": 1798601400000,
+      "matched_at": 1798601400120,
+      "search_radius": 500,
+      "cctv_status": "error",
+      "matched_count": 0,
+      "error_message": "Gagal mengambil metadata CCTV dari sumber data."
+    }
+  }
+}
