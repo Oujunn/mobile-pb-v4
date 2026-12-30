@@ -80,6 +80,7 @@ function findNearestCctvs({
         location: item.location ? String(item.location) : "-",
         protocol: item.protocol || null,
         stream_url: item.stream_url || null,
+        webrtc_url: item.webrtc_url || null,
       });
     }
   }

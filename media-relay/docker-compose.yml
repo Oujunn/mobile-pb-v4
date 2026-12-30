@@ -1,0 +1,15 @@
+# Cross-platform MediaMTX + FFmpeg Media Relay (Linux VPS / macOS / Windows Docker)
+# Run: docker compose up -d
+# Prerequisite: create mediamtx.local.yml from mediamtx.example.yml first.
+
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest-ffmpeg
+    container_name: panic-button-cctv-relay
+    restart: unless-stopped
+    ports:
+      - "8888:8888" # HLS (.m3u8) for <video> + hls.js & Safari/iOS
+      - "8889:8889" # WebRTC / WHEP low-latency player
+      - "8189:8189/udp" # WebRTC ICE UDP
+    volumes:
+      - ./mediamtx.local.yml:/mediamtx.yml:ro

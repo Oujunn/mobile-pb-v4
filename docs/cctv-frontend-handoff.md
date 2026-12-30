@@ -181,8 +181,9 @@ Untuk menguji seluruh tampilan UI tanpa menyalakan Emulator terlebih dahulu, sud
 | `distance_m` | `number` | Ya | **Label jarak** dari titik kejadian (misal `"141 m"` atau `"1,20 km"`) |
 | `latitude`, `longitude` | `number` | Ya | **Koordinat marker Leaflet** (`L.marker([cctv.latitude, cctv.longitude])`) |
 | `is_dummy` | `boolean` | Ya | Jika `true`, tampilkan badge **`Data Simulasi`** agar petugas tahu kamera masih data uji |
-| `protocol` | `string` | Opsional | Protokol stream kamera (contoh: `"RTMP"`, `"HLS"`, `"HTTPS"`). Tampilkan sebagai badge protokol bila tersedia |
-| `stream_url` | `string` | Opsional | Jika protokol `HLS`/`HTTPS` dapat dibuka langsung; jika protokol **`RTMP`**, tampilkan tombol **Salin URL Stream** untuk diputar di PotPlayer/VLC (browser tidak memutar `rtmp://` secara native) |
+| `protocol` | `string` | Opsional | Protokol stream kamera (`"HLS"`, `"WEBRTC"`, `"RTMP"`). Jika `"HLS"` atau `"WEBRTC"`, video dapat langsung diputar di browser |
+| `stream_url` | `string` | Opsional | Jika `"HLS"` (`.m3u8` dari MediaMTX relay), putar langsung di `<video>` pakai **`hls.js`** (Safari/iOS mendukung native); jika masih `"RTMP"`, tampilkan tombol **Salin URL RTMP** |
+| `webrtc_url` | `string` | Opsional | URL WebRTC player MediaMTX (misal `http://<host>:8889/cctv003/`) untuk embed `<iframe>` latensi < 1 detik |
 
 ---
 

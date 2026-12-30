@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live CCTV Preview — Panic Button Media Relay</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; padding: 24px; background: #0f172a; color: #f8fafc; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    p.sub { margin: 0 0 18px; color: #94a3b8; font-size: 13px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+    select, input, button {
+      padding: 9px 12px; border-radius: 8px; border: 1px solid #334155;
+      background: #1e293b; color: #f8fafc; font-size: 13px;
+    }
+    button { background: #2563eb; border-color: #2563eb; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #334155; border-color: #475569; }
+    .stage {
+      background: #020617; border: 1px solid #1e293b; border-radius: 12px;
+      overflow: hidden; aspect-ratio: 16 / 9; position: relative;
+    }
+    video, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+    .status {
+      margin-top: 12px; padding: 10px 14px; border-radius: 8px;
+      background: #1e293b; font-size: 13px; color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Live CCTV Browser Player (HLS / WebRTC via MediaMTX)</h1>
+    <p class="sub">Lintas platform: berjalan di Chrome, Edge, Firefox, Safari, Android, dan iOS tanpa aplikasi desktop (PotPlayer/VLC).</p>
+
+    <div class="controls">
+      <select id="camSelect">
+        <option value="cctv003" selected>CCTV003 — Gondomanan (2,59 km • LIVE)</option>
+        <option value="cctv001">CCTV001 — Jogokariyan Selatan (55 m dari PB_prototyp)</option>
+        <option value="cctv002">CCTV002 — FM Noto McDonalds (4,67 km)</option>
+      </select>
+
+      <select id="modeSelect">
+        <option value="hls">HLS (&lt;video&gt; + hls.js — Universal)</option>
+        <option value="webrtc">WebRTC (&lt;iframe&gt; — Latensi &lt; 1 detik)</option>
+      </select>
+
+      <input id="hostInput" type="text" value="127.0.0.1" placeholder="Host relay (misal 127.0.0.1)" style="width: 170px;" />
+      <button id="btnPlay">Putar Live</button>
+      <button id="btnStop" class="secondary">Stop</button>
+    </div>
+
+    <div class="stage" id="stage">
+      <video id="hlsVideo" controls autoplay muted playsinline></video>
+      <iframe id="webrtcFrame" allow="autoplay; fullscreen" style="display:none;"></iframe>
+    </div>
+
+    <div class="status" id="statusBox">Siap. Pastikan MediaMTX aktif, lalu klik "Putar Live".</div>
+  </div>
+
+  <script>
+    const camSelect = document.getElementById("camSelect");
+    const modeSelect = document.getElementById("modeSelect");
+    const hostInput = document.getElementById("hostInput");
+    const hlsVideo = document.getElementById("hlsVideo");
+    const webrtcFrame = document.getElementById("webrtcFrame");
+    const statusBox = document.getElementById("statusBox");
+
+    let hlsInstance = null;
+
+    function setStatus(msg) {
+      statusBox.textContent = msg;
+    }
+
+    function stopStream() {
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      hlsVideo.pause();
+      hlsVideo.removeAttribute("src");
+      hlsVideo.load();
+      webrtcFrame.src = "about:blank";
+      setStatus("Stream dihentikan.");
+    }
+
+    function playStream() {
+      stopStream();
+      const cam = camSelect.value;
+      const mode = modeSelect.value;
+      const host = (hostInput.value || "127.0.0.1").trim();
+
+      if (mode === "webrtc") {
+        const url = `http://${host}:8889/${cam}`;
+        hlsVideo.style.display = "none";
+        webrtcFrame.style.display = "block";
+        webrtcFrame.src = url;
+        setStatus(`Memuat WebRTC live player: ${url}`);
+        return;
+      }
+
+      const hlsUrl = `http://${host}:8888/${cam}/index.m3u8`;
+      webrtcFrame.style.display = "none";
+      hlsVideo.style.display = "block";
+      setStatus(`Menghubungkan HLS: ${hlsUrl} (menunggu 2-5 detik saat on-demand start)...`);
+
+      if (window.Hls && Hls.isSupported()) {
+        hlsInstance = new Hls({
+          lowLatencyMode: true,
+          liveSyncDurationCount: 2,
+        });
+        hlsInstance.loadSource(hlsUrl);
+        hlsInstance.attachMedia(hlsVideo);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+          hlsVideo.play().catch(() => {});
+          setStatus(`LIVE aktif (hls.js): ${hlsUrl}`);
+        });
+        hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) {
+            setStatus(`Gagal memuat HLS (${data.details}). Kamera mungkin sedang offline di server ATCS — coba pilih CCTV003 (Gondomanan).`);
+          }
+        });
+      } else if (hlsVideo.canPlayType("application/vnd.apple.mpegurl")) {
+        // Native HLS fallback (Safari / iOS)
+        hlsVideo.src = hlsUrl;
+        hlsVideo.play().catch(() => {});
+        setStatus(`Memutar HLS Native (Safari/iOS): ${hlsUrl}`);
+      } else {
+        setStatus("Browser tidak mendukung HLS. Coba ganti mode ke WebRTC.");
+      }
+    }
+
+    document.getElementById("btnPlay").addEventListener("click", playStream);
+    document.getElementById("btnStop").addEventListener("click", stopStream);
+  </script>
+</body>
+</html>

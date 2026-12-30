@@ -1,0 +1,11 @@
+mediamtx.exe
+mediamtx
+ffmpeg.exe
+ffmpeg
+*.local.yml
+*.zip
+*.gz
+*.tar.gz
+*.log
+*.crt
+*.key

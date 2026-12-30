@@ -184,4 +184,41 @@ describe("CCTV Provider & Haversine Matcher (Dummy Dataset)", () => {
       "rtmp://stream.example.test:1935/atcs/cam001.stream"
     );
   });
+
+  it("rewrites RTMP stream URLs to browser-playable HLS/WebRTC proxy URLs when configured", async () => {
+    const proxyProvider = createCctvProvider({
+      hlsBaseUrl: "http://127.0.0.1:8888",
+      webrtcBaseUrl: "http://127.0.0.1:8889",
+      loader: async () => ({
+        cctv: [
+          {
+            cctv_id: "CCTV003",
+            name: "Gondomanan",
+            latitude: -7.82456,
+            longitude: 110.367779,
+            location: "Gondomanan",
+            status: "online",
+            source: "existing",
+            is_dummy: false,
+            protocol: "RTMP",
+            stream_url: "rtmp://private-upstream.example.test:1935/app/cam3.stream",
+          },
+        ],
+      }),
+    });
+
+    const cctvList = await proxyProvider.getCctvList();
+    const matched = findNearestCctvs({
+      latitude: PB_PROTOTYP_COORDS.latitude,
+      longitude: PB_PROTOTYP_COORDS.longitude,
+      cctvList,
+      searchRadius: 500,
+    });
+
+    assert.equal(matched.length, 1);
+    assert.equal(matched[0].protocol, "HLS");
+    assert.equal(matched[0].stream_url, "http://127.0.0.1:8888/cctv003/index.m3u8");
+    assert.equal(matched[0].webrtc_url, "http://127.0.0.1:8889/cctv003/");
+    assert.equal(matched[0].stream_url.includes("private-upstream"), false);
+  });
 });
