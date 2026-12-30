@@ -22,11 +22,42 @@ const REAL_LOCAL_DATASET_PATH = path.resolve(
 const VALID_STATUSES = new Set(["online", "offline", "unknown"]);
 const CCTV_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
+function rewriteStreamForBrowser(cctvId, protocol, streamUrl, { hlsBaseUrl, webrtcBaseUrl } = {}) {
+  const slug = String(cctvId || "").toLowerCase().trim();
+  const isRtmpOrRtsp =
+    protocol === "RTMP" ||
+    protocol === "RTMPS" ||
+    protocol === "RTSP" ||
+    (typeof streamUrl === "string" && /^rtmps?:|^rtsp:/i.test(streamUrl));
+
+  let resolvedProtocol = protocol;
+  let resolvedStreamUrl = streamUrl;
+  let resolvedWebrtcUrl = null;
+
+  if (isRtmpOrRtsp && slug) {
+    if (typeof hlsBaseUrl === "string" && hlsBaseUrl.trim() !== "") {
+      const cleanHls = hlsBaseUrl.trim().replace(/\/+$/, "");
+      resolvedProtocol = "HLS";
+      resolvedStreamUrl = `${cleanHls}/${slug}/index.m3u8`;
+    }
+    if (typeof webrtcBaseUrl === "string" && webrtcBaseUrl.trim() !== "") {
+      const cleanWebrtc = webrtcBaseUrl.trim().replace(/\/+$/, "");
+      resolvedWebrtcUrl = `${cleanWebrtc}/${slug}/`;
+    }
+  }
+
+  return {
+    protocol: resolvedProtocol,
+    stream_url: resolvedStreamUrl,
+    webrtc_url: resolvedWebrtcUrl,
+  };
+}
+
 /**
  * Normalizes a single CCTV record according to CCTV Input Data Contract.
  * Returns null when the record fails required field validation (fail-soft).
  */
-function normalizeCctvRecord(raw) {
+function normalizeCctvRecord(raw, proxyOptions = {}) {
   if (!raw || typeof raw !== "object") return null;
 
   const cctvId = typeof raw.cctv_id === "string" ? raw.cctv_id.trim() : "";
@@ -53,11 +84,17 @@ function normalizeCctvRecord(raw) {
       ? raw.source.toLowerCase().trim()
       : "unknown";
 
-  const streamUrl = isValidStreamUrl(raw.stream_url)
+  const rawStreamUrl = isValidStreamUrl(raw.stream_url)
     ? raw.stream_url.trim()
     : null;
 
-  const protocol = normalizeProtocol(raw.protocol, streamUrl);
+  const rawProtocol = normalizeProtocol(raw.protocol, rawStreamUrl);
+  const playback = rewriteStreamForBrowser(
+    cctvId,
+    rawProtocol,
+    rawStreamUrl,
+    proxyOptions
+  );
 
   return {
     cctv_id: cctvId,
@@ -68,8 +105,9 @@ function normalizeCctvRecord(raw) {
     status,
     source,
     is_dummy: raw.is_dummy,
-    protocol,
-    stream_url: streamUrl,
+    protocol: playback.protocol,
+    stream_url: playback.stream_url,
+    webrtc_url: playback.webrtc_url,
   };
 }
 
@@ -79,7 +117,7 @@ function normalizeCctvRecord(raw) {
  * - [...] (plain array)
  * - { CCTV001: {...}, ... } (map keyed by cctv_id)
  */
-function normalizeCctvPayload(payload) {
+function normalizeCctvPayload(payload, proxyOptions = {}) {
   if (!payload || typeof payload !== "object") {
     throw new Error("Format payload katalog CCTV tidak valid.");
   }
@@ -99,7 +137,7 @@ function normalizeCctvPayload(payload) {
   const normalized = [];
 
   for (const entry of rawEntries) {
-    const item = normalizeCctvRecord(entry);
+    const item = normalizeCctvRecord(entry, proxyOptions);
     if (!item) continue;
     if (seenIds.has(item.cctv_id)) continue;
     seenIds.add(item.cctv_id);
@@ -126,8 +164,15 @@ function resolveDatasetPath({ datasetPath, mode } = {}) {
  * Set mode="real_local" (or env CCTV_SOURCE_MODE=real_local) to read git-ignored
  * functions/data/cctv-real.local.json, or inject a custom loader for future APIs.
  */
-function createCctvProvider({ datasetPath, mode, loader } = {}) {
+function createCctvProvider({
+  datasetPath,
+  mode,
+  loader,
+  hlsBaseUrl,
+  webrtcBaseUrl,
+} = {}) {
   const resolvedPath = resolveDatasetPath({ datasetPath, mode });
+  const proxyOptions = { hlsBaseUrl, webrtcBaseUrl };
   const loadRawPayload =
     typeof loader === "function"
       ? loader
@@ -140,7 +185,7 @@ function createCctvProvider({ datasetPath, mode, loader } = {}) {
     datasetPath: resolvedPath,
     async getCctvList() {
       const payload = await loadRawPayload();
-      return normalizeCctvPayload(payload);
+      return normalizeCctvPayload(payload, proxyOptions);
     },
   };
 }
@@ -149,6 +194,7 @@ module.exports = {
   DEFAULT_DATASET_PATH,
   REAL_LOCAL_DATASET_PATH,
   resolveDatasetPath,
+  rewriteStreamForBrowser,
   normalizeCctvRecord,
   normalizeCctvPayload,
   createCctvProvider,

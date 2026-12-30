@@ -22,6 +22,8 @@ if (!admin.apps.length) {
 const cctvProvider = createCctvProvider({
   mode: process.env.CCTV_SOURCE_MODE,
   datasetPath: process.env.CCTV_DATASET_PATH,
+  hlsBaseUrl: process.env.CCTV_HLS_BASE_URL,
+  webrtcBaseUrl: process.env.CCTV_WEBRTC_BASE_URL,
 });
 
 function getMatcherConfig() {
