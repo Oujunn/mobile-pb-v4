@@ -1,7 +1,7 @@
 "use strict";
 
 const admin = require("firebase-admin");
-const logger = require("firebase-functions/logger");
+const firebaseLogger = require("firebase-functions/logger");
 const {
   onValueCreated,
   onValueUpdated,
@@ -9,18 +9,34 @@ const {
 
 const { createCctvProvider } = require("./services/cctvProvider");
 const {
+  CCTV_STATUS,
   shouldProcessChannelUpdate,
   buildHardwareIncident,
   buildAppIncident,
   processIncident,
 } = require("./core/incidentProcessor");
+const { createStructuredLogger } = require("./core/logger");
+const { resolveSearchRadius, sanitizeRtdbKey } = require("./core/validators");
 
 if (!admin.apps.length) {
   admin.initializeApp();
 }
 
+const IS_EMULATOR = process.env.FUNCTIONS_EMULATOR === "true";
+const FUNCTION_REGION =
+  process.env.CCTV_FUNCTION_REGION || (IS_EMULATOR ? undefined : "asia-southeast1");
+const SOURCE_MODE = String(process.env.CCTV_SOURCE_MODE || "dummy").toLowerCase().trim();
+
+function buildTriggerOptions(refPath) {
+  return FUNCTION_REGION
+    ? { ref: refPath, region: FUNCTION_REGION }
+    : { ref: refPath };
+}
+
+const log = createStructuredLogger(firebaseLogger);
+
 const cctvProvider = createCctvProvider({
-  mode: process.env.CCTV_SOURCE_MODE,
+  mode: SOURCE_MODE,
   datasetPath: process.env.CCTV_DATASET_PATH,
   hlsBaseUrl: process.env.CCTV_HLS_BASE_URL,
   webrtcBaseUrl: process.env.CCTV_WEBRTC_BASE_URL,
@@ -34,29 +50,86 @@ function getMatcherConfig() {
   };
 }
 
+async function safeWriteMatchResult(rootRef, result, contextMeta = {}) {
+  try {
+    await rootRef
+      .child(`incident_cctv_matches/${result.incident_id}`)
+      .set(result);
+    return true;
+  } catch (writeErr) {
+    log.error("rtdb_write_failed", "Failed writing incident_cctv_matches payload", {
+      ...contextMeta,
+      incident_id: result.incident_id,
+      error_code: "RTDB_WRITE_FAILED",
+      error: writeErr,
+    });
+    return false;
+  }
+}
+
+function buildFallbackErrorPayload({ incidentId, eventSource, deviceId = null, reportId = null }) {
+  const now = Date.now();
+  return {
+    incident_id: sanitizeRtdbKey(incidentId),
+    event_source: eventSource,
+    device_id: deviceId,
+    report_id: reportId,
+    latitude: null,
+    longitude: null,
+    timestamp: now,
+    matched_at: now,
+    search_radius: resolveSearchRadius(process.env.CCTV_SEARCH_RADIUS_M),
+    cctv_status: CCTV_STATUS.ERROR,
+    matched_count: 0,
+    matched_cctv: [],
+    error_message: "Terjadi kesalahan internal saat memproses pencarian CCTV.",
+  };
+}
+
 /**
  * Trigger 1: Panic Button via Aplikasi Mobile / Web (public_panics/{reportId})
  */
 exports.onPublicPanicCreated = onValueCreated(
-  "/public_panics/{reportId}",
+  buildTriggerOptions("/public_panics/{reportId}"),
   async (event) => {
-    const reportId = event.params.reportId;
-    const reportData = event.data.val();
+    const startedAt = Date.now();
+    const reportId = event.params?.reportId;
+    const rootRef = event.data?.ref?.root;
 
-    const incident = buildAppIncident(reportId, reportData);
-    const result = await processIncident(incident, getMatcherConfig());
+    try {
+      const reportData = event.data?.val();
+      const incident = buildAppIncident(reportId, reportData);
+      const result = await processIncident(incident, getMatcherConfig());
 
-    // Write back to the exact RTDB instance that emitted the trigger
-    await event.data.ref.root
-      .child(`incident_cctv_matches/${result.incident_id}`)
-      .set(result);
+      await safeWriteMatchResult(rootRef, result, {
+        trigger: "onPublicPanicCreated",
+      });
 
-    logger.info("Processed app panic CCTV match", {
-      incident_id: result.incident_id,
-      event_source: result.event_source,
-      cctv_status: result.cctv_status,
-      matched_count: result.matched_count,
-    });
+      log.logMatchCompleted(result, {
+        sourceMode: SOURCE_MODE,
+        latencyMs: Date.now() - startedAt,
+        transport: "cloud_functions",
+      });
+    } catch (err) {
+      log.error("trigger_unhandled_error", "Unhandled error in onPublicPanicCreated", {
+        trigger: "onPublicPanicCreated",
+        report_id: reportId || null,
+        error_code: "UNHANDLED_APP_TRIGGER_ERROR",
+        latency_ms: Date.now() - startedAt,
+        error: err,
+      });
+
+      if (rootRef && reportId) {
+        const fallback = buildFallbackErrorPayload({
+          incidentId: reportId,
+          eventSource: "web",
+          reportId: sanitizeRtdbKey(reportId),
+        });
+        await safeWriteMatchResult(rootRef, fallback, {
+          trigger: "onPublicPanicCreated_fallback",
+        });
+      }
+    }
   }
 );
 
@@ -65,39 +138,63 @@ exports.onPublicPanicCreated = onValueCreated(
  * Skips updates that carry a non-empty assigned_panic_id to avoid duplicating app events.
  */
 exports.onPanicChannelUpdated = onValueUpdated(
-  "/panicChannels/{zone}/{deviceKey}",
+  buildTriggerOptions("/panicChannels/{zone}/{deviceKey}"),
   async (event) => {
-    const { zone, deviceKey } = event.params;
-    const beforeVal = event.data.before.val();
-    const afterVal = event.data.after.val();
+    const startedAt = Date.now();
+    const zone = event.params?.zone;
+    const deviceKey = event.params?.deviceKey;
+    const rootRef = event.data?.after?.ref?.root;
 
-    if (!shouldProcessChannelUpdate(beforeVal, afterVal)) {
-      logger.debug("Skipped panicChannels update (inactive or app-assigned)", {
-        zone,
-        deviceKey,
-        activeBefore: beforeVal?.active,
-        activeAfter: afterVal?.active,
-        hasAssignedPanicId: Boolean(
-          typeof afterVal?.assigned_panic_id === "string" &&
-            afterVal.assigned_panic_id.trim() !== ""
-        ),
+    try {
+      const beforeVal = event.data?.before?.val();
+      const afterVal = event.data?.after?.val();
+
+      if (!shouldProcessChannelUpdate(beforeVal, afterVal)) {
+        log.debug("channel_update_skipped", "Skipped panicChannels update (inactive or app-assigned)", {
+          zone,
+          device_id: deviceKey,
+          active_before: Boolean(beforeVal?.active),
+          active_after: Boolean(afterVal?.active),
+          has_assigned_panic_id: Boolean(
+            typeof afterVal?.assigned_panic_id === "string" &&
+              afterVal.assigned_panic_id.trim() !== ""
+          ),
+        });
+        return;
+      }
+
+      const incident = buildHardwareIncident(zone, deviceKey, afterVal);
+      const result = await processIncident(incident, getMatcherConfig());
+
+      await safeWriteMatchResult(rootRef, result, {
+        trigger: "onPanicChannelUpdated",
       });
-      return;
+
+      log.logMatchCompleted(result, {
+        sourceMode: SOURCE_MODE,
+        latencyMs: Date.now() - startedAt,
+        transport: "cloud_functions",
+      });
+    } catch (err) {
+      log.error("trigger_unhandled_error", "Unhandled error in onPanicChannelUpdated", {
+        trigger: "onPanicChannelUpdated",
+        zone,
+        device_id: deviceKey,
+        error_code: "UNHANDLED_HW_TRIGGER_ERROR",
+        latency_ms: Date.now() - startedAt,
+        error: err,
+      });
+
+      if (rootRef && zone && deviceKey) {
+        const fallback = buildFallbackErrorPayload({
+          incidentId: `hw_${sanitizeRtdbKey(zone)}_${sanitizeRtdbKey(deviceKey)}_${startedAt}`,
+          eventSource: "hardware",
+          deviceId: String(deviceKey),
+        });
+        await safeWriteMatchResult(rootRef, fallback, {
+          trigger: "onPanicChannelUpdated_fallback",
+        });
+      }
     }
-
-    const incident = buildHardwareIncident(zone, deviceKey, afterVal);
-    const result = await processIncident(incident, getMatcherConfig());
-
-    // Write back to the exact RTDB instance that emitted the trigger
-    await event.data.after.ref.root
-      .child(`incident_cctv_matches/${result.incident_id}`)
-      .set(result);
-
-    logger.info("Processed hardware panic CCTV match", {
-      incident_id: result.incident_id,
-      device_id: result.device_id,
-      cctv_status: result.cctv_status,
-      matched_count: result.matched_count,
-    });
   }
 );

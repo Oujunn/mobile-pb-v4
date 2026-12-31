@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "panicChannels": {
+      ".read": true,
+      ".write": true
+    },
+    "public_panics": {
+      ".read": true,
+      ".write": true
+    },
+    "users": {
+      ".read": true,
+      ".write": true
+    },
+    "reports": {
+      ".read": true,
+      ".write": true
+    },
+    "incident_cctv_matches": {
+      ".read": true,
+      ".write": false,
+      ".indexOn": [
+        "timestamp",
+        "device_id",
+        "event_source",
+        "cctv_status"
+      ],
+      "$incident_id": {
+        ".validate": "newData.hasChildren(['incident_id', 'event_source', 'cctv_status', 'timestamp', 'search_radius', 'matched_count']) && newData.child('incident_id').isString() && newData.child('incident_id').val() === $incident_id && newData.child('event_source').isString() && (newData.child('event_source').val() === 'hardware' || newData.child('event_source').val() === 'mobile' || newData.child('event_source').val() === 'web') && newData.child('cctv_status').isString() && (newData.child('cctv_status').val() === 'matched' || newData.child('cctv_status').val() === 'no_match' || newData.child('cctv_status').val() === 'invalid_location' || newData.child('cctv_status').val() === 'error') && newData.child('timestamp').isNumber() && newData.child('timestamp').val() > 0 && newData.child('search_radius').isNumber() && newData.child('search_radius').val() >= 100 && newData.child('search_radius').val() <= 5000 && newData.child('matched_count').isNumber() && newData.child('matched_count').val() >= 0",
+        "matched_cctv": {
+          "$idx": {
+            ".validate": "newData.hasChildren(['cctv_id', 'name', 'latitude', 'longitude', 'distance_m', 'is_dummy']) && newData.child('cctv_id').isString() && newData.child('name').isString() && newData.child('latitude').isNumber() && newData.child('latitude').val() >= -90 && newData.child('latitude').val() <= 90 && newData.child('longitude').isNumber() && newData.child('longitude').val() >= -180 && newData.child('longitude').val() <= 180 && newData.child('distance_m').isNumber() && newData.child('distance_m').val() >= 0 && newData.child('is_dummy').isBoolean()"
+          }
+        }
+      }
+    }
+  }
+}
