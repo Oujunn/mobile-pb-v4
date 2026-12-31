@@ -8,10 +8,13 @@
     "node": "22"
   },
   "scripts": {
-    "test": "node --test test/haversine.test.js test/incidentProcessor.test.js",
+    "test": "node --test test/haversine.test.js test/incidentProcessor.test.js test/securityLogging.test.js test/contract.verification.test.js",
     "test:emulator": "firebase emulators:exec --only database,functions --project demo-panicbttn2 \"node --test test/emulator.integration.test.js\"",
+    "test:bridge": "firebase emulators:exec --only database --project demo-panicbttn2 \"node --test test/localBridge.test.js\"",
+    "test:latency": "firebase emulators:exec --only database,functions --project demo-panicbttn2 \"node --test test/emulator.latency.test.js\"",
     "emulator:start": "firebase emulators:start --only database,functions --project demo-panicbttn2",
     "emulator:seed": "node scripts/seed-emulator.js",
+    "emulator:seed:demo": "node scripts/seed-emulator.js --demo",
     "bridge:start": "node scripts/local-bridge.js"
   },
   "dependencies": {
